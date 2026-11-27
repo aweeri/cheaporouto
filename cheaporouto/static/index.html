@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CheapoRouto</title>
+<style>
+  :root {
+    --bg: #0b0d10;
+    --panel: #12151a;
+    --panel-2: #171b21;
+    --line: #232833;
+    --text: #e7ebf2;
+    --muted: #8b94a6;
+    --accent: #4ade80;
+    --accent-2: #38bdf8;
+    --warn: #fbbf24;
+    --danger: #f87171;
+    --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 22px; border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; background: rgba(11,13,16,.92); backdrop-filter: blur(8px); z-index: 5;
+  }
+  .logo { font-weight: 700; letter-spacing: -.02em; font-size: 17px; }
+  .logo span { color: var(--accent); }
+  .pill { font: 11px/1 var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 4px 9px; }
+  nav { display: flex; gap: 4px; margin-left: 18px; flex-wrap: wrap; }
+  nav button {
+    background: none; border: 1px solid transparent; color: var(--muted);
+    padding: 7px 13px; border-radius: 8px; cursor: pointer; font-size: 13px;
+  }
+  nav button.active { color: var(--text); background: var(--panel-2); border-color: var(--line); }
+  nav button:hover { color: var(--text); }
+  main { padding: 22px; max-width: 1150px; margin: 0 auto; }
+  h2 { font-size: 15px; margin: 0 0 12px; font-weight: 600; }
+  h3 { font-size: 13px; margin: 22px 0 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+  .grid { display: grid; gap: 14px; }
+  .cards { grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .card .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .07em; }
+  .card .value { font: 600 21px/1.3 var(--mono); margin-top: 6px; }
+  .card .sub { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; color: var(--muted); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  td { padding: 8px 10px; border-bottom: 1px solid rgba(35,40,51,.55); }
+  tr:last-child td { border-bottom: none; }
+  .mono { font-family: var(--mono); }
+  .muted { color: var(--muted); }
+  .ok { color: var(--accent); }
+  .bad { color: var(--danger); }
+  .warn { color: var(--warn); }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 5px; }
+  input, select, textarea {
+    width: 100%; background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
+    border-radius: 8px; padding: 9px 11px; font-size: 13px; font-family: inherit;
+  }
+  textarea { min-height: 92px; resize: vertical; font-family: var(--mono); font-size: 12px; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent-2); }
+  button.primary, button.ghost, button.danger {
+    border-radius: 8px; padding: 9px 15px; font-size: 13px; cursor: pointer; border: 1px solid var(--line);
+  }
+  button.primary { background: var(--accent); color: #06210f; border-color: var(--accent); font-weight: 600; }
+  button.ghost { background: var(--panel-2); color: var(--text); }
+  button.danger { background: transparent; color: var(--danger); border-color: rgba(248,113,113,.35); }
+  button:hover { filter: brightness(1.08); }
+  .row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+  .row > div { flex: 1 1 150px; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 780px) { .split { grid-template-columns: 1fr; } }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 16px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+  #login { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; z-index: 50; }
+  #login .box { width: 340px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+  .tag { display: inline-block; font: 11px/1 var(--mono); padding: 3px 7px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); }
+  .fp4 { color: var(--warn); }
+  .hide { display: none !important; }
+  code { font-family: var(--mono); background: var(--panel-2); padding: 2px 6px; border-radius: 5px; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="box">
+    <div class="logo">Cheapo<span>Routo</span></div>
+    <p class="hint">Paste the admin token from <code>/data/admin_token.txt</code> inside the container.</p>
+    <input id="token-input" type="password" placeholder="cr_admin_..." />
+    <div style="margin-top:14px"><button class="primary" style="width:100%" onclick="login()">Open dashboard</button></div>
+    <p class="hint" id="login-err"></p>
+  </div>
+</div>
+
+<header>
+  <div class="logo">Cheapo<span>Routo</span></div>
+  <span class="pill" id="mode-pill">auto</span>
+  <nav>
+    <button class="active" data-tab="dash">Dashboard</button>
+    <button data-tab="routing">Routing</button>
+    <button data-tab="models">Models</button>
+    <button data-tab="keys">API keys</button>
+    <button data-tab="setup">Setup</button>
+  </nav>
+</header>
+
+<main>
+  <!-- DASHBOARD -->
+  <section id="tab-dash">
+    <div class="grid cards" id="stat-cards"></div>
+    <h3>Recent requests</h3>
+    <div class="panel" style="padding:0;overflow:auto">
+      <table>
+        <thead><tr><th>time</th><th>model</th><th>provider</th><th>tokens in</th><th>cached</th><th>out</th><th>cost</th><th>mode</th></tr></thead>
+        <tbody id="usage-rows"><tr><td colspan="8" class="muted">no requests yet</td></tr></tbody>
+      </table>
+    </div>
+    <h3>Provider split</h3>
+    <div class="panel"><div id="providers" class="muted">nothing recorded yet</div></div>
+  </section>
+
+  <!-- ROUTING -->
+  <section id="tab-routing" class="hide">
+    <div class="split">
+      <div class="panel">
+        <h2>Routing algorithm</h2>
+        <select id="routing_mode" onchange="describeMode()">
+          <option value="auto">auto - adapt to your traffic</option>
+          <option value="cheapest">cheapest - effective cost only</option>
+          <option value="balanced">balanced - cost vs health and latency</option>
+          <option value="quality">quality - avoid quantised rehosts</option>
+          <option value="fastest">fastest - throughput first</option>
+          <option value="fixed">fixed - use my order</option>
+        </select>
+        <p class="hint" id="mode-desc"></p>
+        <label>Providers to order before fallbacks</label>
+        <input id="top_n" type="number" min="1" max="10" />
+        <label>Minimum uptime %</label>
+        <input id="min_uptime" type="number" step="1" min="0" max="100" />
+        <label>Allow fp4 / mxfp4 rehosts</label>
+        <select id="allow_fp4"><option value="true">yes</option><option value="false">no</option></select>
+        <label>Price cache TTL (seconds)</label>
+        <input id="price_ttl" type="number" min="30" />
+        <label id="fixed-label" class="hide">Fixed order (one provider slug per line)</label>
+        <textarea id="fixed_order" class="hide" placeholder="ambient&#10;deepinfra"></textarea>
+        <div style="margin-top:16px"><button class="primary" onclick="saveRouting()">Save routing</button></div>
+      </div>
+      <div class="panel">
+        <h2>What it learned about your traffic</h2>
+        <div class="grid cards" style="grid-template-columns:1fr 1fr">
+          <div class="card"><div class="label">cache share</div><div class="value" id="learn-cache">-</div><div class="sub">of all input tokens</div></div>
+          <div class="card"><div class="label">output ratio</div><div class="value" id="learn-out">-</div><div class="sub">output per input token</div></div>
+        </div>
+        <p class="hint" id="learn-explain"></p>
+      </div>
+    </div>
+
+    <h3>Learned cache-hit rate per provider / model</h3>
+    <div class="panel" style="padding:0;overflow:auto">
+      <table>
+        <thead><tr><th>provider</th><th>model</th><th>cache share</th><th>output ratio</th><th>samples</th><th>updated</th></tr></thead>
+        <tbody id="learned-rows"><tr><td colspan="6" class="muted">no learned pairs yet</td></tr></tbody>
+      </table>
+    </div>
+    <p class="hint" id="sticky-explain"></p>
+
+    <h3>Live ranking</h3>
+    <div class="panel">
+      <div class="row">
+        <div style="flex:3 1 320px"><label>Model id</label><input id="rank-model" placeholder="deepseek/deepseek-v4.1-flash-1017" /></div>
+        <div style="flex:1 1 150px"><label>Mode</label>
+          <select id="rank-mode">
+            <option value="">saved mode</option>
+            <option value="auto">auto</option><option value="cheapest">cheapest</option>
+            <option value="balanced">balanced</option><option value="quality">quality</option>
+            <option value="fastest">fastest</option><option value="fixed">fixed</option>
+          </select></div>
+        <div style="flex:0 0 auto"><button class="ghost" onclick="loadRanking()">Preview</button></div>
+      </div>
+      <div style="overflow:auto;margin-top:14px">
+        <table>
+          <thead><tr><th>#</th><th>provider</th><th>quant</th><th>uptime</th><th>uncached $/M</th><th>cache $/M</th><th>out $/M</th><th>cache %</th><th>effective $/M</th><th>why</th></tr></thead>
+          <tbody id="rank-rows"><tr><td colspan="10" class="muted">enter a model and hit preview</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODELS -->
+  <section id="tab-models" class="hide">
+    <div class="split">
+      <div class="panel">
+        <h2>Whitelist</h2>
+        <p class="hint">Glob patterns. Empty = allow everything not blacklisted.</p>
+        <textarea id="whitelist" placeholder="deepseek/*&#10;qwen/*"></textarea>
+      </div>
+      <div class="panel">
+        <h2>Blacklist</h2>
+        <p class="hint">Always denied, wins over the whitelist.</p>
+        <textarea id="blacklist" placeholder="openai/*&#10;*:free"></textarea>
+      </div>
+    </div>
+    <h3>Custom names</h3>
+    <div class="panel">
+      <div class="row">
+        <div><label>Name</label><input id="alias-name" placeholder="cheap" /></div>
+        <div style="flex:2 1 320px"><label>Model id</label><input id="alias-model" placeholder="deepseek/deepseek-v4.1-flash-1017" list="model-list" /></div>
+        <div style="flex:0 0 auto"><button class="ghost" onclick="addAlias()">Add</button></div>
+      </div>
+      <datalist id="model-list"></datalist>
+      <div style="overflow:auto;margin-top:14px">
+        <table><thead><tr><th>name</th><th>model</th><th></th></tr></thead><tbody id="alias-rows"></tbody></table>
+      </div>
+      <div style="margin-top:14px;display:flex;gap:10px"><button class="primary" onclick="saveModels()">Save model rules</button>
+      <button class="ghost" onclick="loadUpstreamModels()">Load model ids</button></div>
+    </div>
+  </section>
+
+  <!-- KEYS -->
+  <section id="tab-keys" class="hide">
+    <div class="panel">
+      <h2>New local key</h2>
+      <div class="row">
+        <div><label>Label</label><input id="key-name" placeholder="laptop" /></div>
+        <div><label>Requests / minute (0 = none)</label><input id="key-rpm" type="number" min="0" value="0" /></div>
+        <div><label>Daily budget USD (0 = none)</label><input id="key-budget" type="number" min="0" step="0.05" value="0" /></div>
+        <div style="flex:2 1 220px"><label>Model patterns (comma separated, empty = global rules)</label><input id="key-models" placeholder="deepseek/*" /></div>
+        <div style="flex:0 0 auto"><button class="primary" onclick="createKey()">Create</button></div>
+      </div>
+      <p class="hint" id="new-key-out"></p>
+    </div>
+    <h3>Existing keys</h3>
+    <div class="panel" style="padding:0;overflow:auto">
+      <table><thead><tr><th>label</th><th>key</th><th>rpm</th><th>daily $</th><th>models</th><th>enabled</th><th></th></tr></thead>
+      <tbody id="key-rows"></tbody></table>
+    </div>
+  </section>
+
+  <!-- SETUP -->
+  <section id="tab-setup" class="hide">
+    <div class="split">
+      <div class="panel">
+        <h2>OpenRouter</h2>
+        <label>Upstream key</label>
+        <input id="upstream_key" type="password" placeholder="sk-or-v1-..." />
+        <p class="hint" id="key-state"></p>
+        <label>Upstream base URL</label>
+        <input id="upstream_url" />
+        <label>App title / referer header</label>
+        <div class="row" style="margin-top:0">
+          <div><input id="title" placeholder="CheapoRouto" /></div>
+          <div><input id="referer" placeholder="https://github.com/..." /></div>
+        </div>
+        <div style="margin-top:16px;display:flex;gap:10px">
+          <button class="primary" onclick="saveSetup()">Save</button>
+          <button class="ghost" onclick="testUpstream()">Test connection</button>
+        </div>
+        <p class="hint" id="test-out"></p>
+      </div>
+      <div class="panel">
+        <h2>Admin access</h2>
+        <label>Change admin token</label>
+        <input id="admin_token" type="password" placeholder="leave blank to keep" />
+        <div style="margin-top:16px"><button class="ghost" onclick="saveSetup()">Update token</button></div>
+        <h3>Point a client here</h3>
+        <p class="hint">Any OpenAI-compatible client:</p>
+        <pre class="mono muted" style="white-space:pre-wrap;font-size:12px">OPENAI_BASE_URL=http://host:8787/v1
+OPENAI_API_KEY=sk-cr-...</pre>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const state = { token: localStorage.getItem("cr_token") || "", data: null, aliases: {} };
+
+const MODE_TEXT = {
+  auto: "Adapts to how you actually use the model. Cache-heavy agent traffic gets pure cost ranking; uncached, output-heavy traffic gets a quality penalty on fp4 rehosts, because there the price difference is noise and the quality drop is not.",
+  cheapest: "Pure effective cost at your measured token mix. Use when you only care about the bill.",
+  balanced: "Effective cost, weighted against uptime, latency and quantisation. A good default for mixed human traffic.",
+  quality: "Avoids fp4/mxfp4 rehosts unless nothing else is available. Use for real work you will read.",
+  fastest: "Ranks by measured throughput, cost only as a tiebreak. Use for interactive chat where latency hurts.",
+  fixed: "Uses your own provider order, then everything else as fallback."
+};
+
+function toast(msg, bad) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  el.style.borderColor = bad ? "var(--danger)" : "var(--line)";
+  setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    ...opts,
+    headers: { "content-type": "application/json", "authorization": "Bearer " + state.token, ...(opts.headers || {}) }
+  });
+  if (res.status === 401) { document.getElementById("login").classList.remove("hide"); throw new Error("unauthorized"); }
+  if (!res.ok) { const t = await res.text(); throw new Error(t.slice(0, 200)); }
+  return res.json();
+}
+
+function login() {
+  state.token = document.getElementById("token-input").value.trim();
+  localStorage.setItem("cr_token", state.token);
+  refresh().then(() => document.getElementById("login").classList.add("hide"))
+    .catch(e => document.getElementById("login-err").textContent = "That token did not work.");
+}
+
+function money(v, digits = 4) {
+  const n = Number(v || 0);
+  if (Math.abs(n) < Math.pow(10, -digits) / 2) return "$" + (0).toFixed(digits);
+  return "$" + n.toFixed(digits);
+}
+function pct(v) { return v == null ? "-" : (v * 100).toFixed(1) + "%"; }
+
+async function refresh() {
+  const data = await api("/admin/api/state");
+  state.data = data;
+  state.aliases = data.settings.aliases || {};
+  document.getElementById("mode-pill").textContent = data.settings.routing_mode;
+  renderStats(data.stats);
+  renderProviders(data.stats.top_providers);
+  renderRouting(data.settings);
+  renderLearnedRates(data.cache_rates, data.stickiness);
+  renderModels(data.settings);
+  renderKeys(data.keys);
+  renderSetup(data.settings);
+  loadUsage();
+}
+
+function renderStats(s) {
+  const cards = [
+    ["requests", s.requests, (s.requests_24h || 0) + " in last 24h"],
+    ["spend", money(s.spend_usd, 4), money(s.spend_24h_usd, 4) + " last 24h"],
+    ["saved vs default routing", money(s.saved_usd, 4), money(s.saved_24h_usd, 4) + " last 24h",
+     (s.saved_usd || 0) < -0.00005 ? "bad" : "ok"],
+    ["effective $/M input", s.effective_usd_per_m_input == null ? "-" : money(s.effective_usd_per_m_input, 4), "cache-aware"],
+    ["cache share", pct(s.observed_cache_share), "of input tokens"],
+  ];
+  document.getElementById("stat-cards").innerHTML = cards.map(([label, value, sub, cls]) =>
+    `<div class="card"><div class="label">${label}</div><div class="value ${cls || ""}">${value}</div><div class="sub">${sub || ""}</div></div>`
+  ).join("");
+}
+
+function renderProviders(rows) {
+  const el = document.getElementById("providers");
+  if (!rows || !rows.length) { el.innerHTML = '<span class="muted">nothing recorded yet</span>'; return; }
+  el.innerHTML = rows.map(r => `<span class="tag" style="margin:0 8px 8px 0">${r.provider} · ${r.requests}</span>`).join("");
+}
+
+function renderRouting(s) {
+  document.getElementById("routing_mode").value = s.routing_mode;
+  document.getElementById("top_n").value = s.top_n;
+  document.getElementById("min_uptime").value = s.min_uptime;
+  document.getElementById("allow_fp4").value = String(!!s.allow_fp4);
+  document.getElementById("price_ttl").value = s.price_ttl;
+  document.getElementById("fixed_order").value = (s.fixed_order || []).join("\n");
+  document.getElementById("learn-cache").textContent = pct(s.cache_share);
+  document.getElementById("learn-out").textContent = (Number(s.out_ratio || 0) * 100).toFixed(1) + "%";
+  document.getElementById("learn-explain").textContent =
+    `${s.learn_samples || 0} learned turns. The global cache share is only a cold-start prior; routing uses the per-provider/model rates below.`;
+  describeMode();
+}
+
+function renderLearnedRates(rows, sticky) {
+  const el = document.getElementById("learned-rows");
+  el.innerHTML = (rows || []).length ? rows.map(r => `
+    <tr>
+      <td class="mono">${r.provider}</td>
+      <td class="mono muted">${r.model}</td>
+      <td class="mono">${pct(r.cache_share)}</td>
+      <td class="mono">${(Number(r.out_ratio || 0) * 100).toFixed(1)}%</td>
+      <td class="mono">${r.samples || 0}</td>
+      <td class="mono muted">${new Date(r.updated_at * 1000).toLocaleString()}</td>
+    </tr>`).join("") : '<tr><td colspan="6" class="muted">no learned pairs yet</td></tr>';
+  if (sticky) {
+    document.getElementById("sticky-explain").textContent =
+      `Stickiness keeps a warm provider for the same conversation unless another is cheaper by ` +
+      `>${(sticky.margin_pct * 100).toFixed(0)}% and >$${sticky.margin_abs_usd_m}/M tokens; ` +
+      `idle sessions expire after ${Math.round(sticky.ttl_seconds / 60)} min.`;
+  }
+}
+
+function describeMode() {
+  const mode = document.getElementById("routing_mode").value;
+  document.getElementById("mode-desc").textContent = MODE_TEXT[mode] || "";
+  const fixed = mode === "fixed";
+  document.getElementById("fixed_order").classList.toggle("hide", !fixed);
+  document.getElementById("fixed-label").classList.toggle("hide", !fixed);
+}
+
+async function saveRouting() {
+  const body = {
+    routing_mode: document.getElementById("routing_mode").value,
+    top_n: Number(document.getElementById("top_n").value),
+    min_uptime: Number(document.getElementById("min_uptime").value),
+    allow_fp4: document.getElementById("allow_fp4").value === "true",
+    price_ttl: Number(document.getElementById("price_ttl").value),
+    fixed_order: document.getElementById("fixed_order").value.split("\n").map(s => s.trim()).filter(Boolean),
+  };
+  try { await api("/admin/api/settings", { method: "POST", body: JSON.stringify(body) }); toast("Routing saved"); refresh(); }
+  catch (e) { toast(e.message, true); }
+}
+
+async function loadRanking() {
+  const model = document.getElementById("rank-model").value.trim();
+  const mode = document.getElementById("rank-mode").value;
+  if (!model) { toast("model id first", true); return; }
+  try {
+    const data = await api("/admin/api/ranking?model=" + encodeURIComponent(model) + (mode ? "&mode=" + mode : ""));
+    const rows = data.rows || [];
+    document.getElementById("rank-rows").innerHTML = rows.length ? rows.map((r, i) => `
+      <tr>
+        <td class="mono">${i + 1}</td>
+        <td>${r.name || r.slug} <span class="muted mono">${r.slug}</span></td>
+        <td class="mono ${(r.quant || "").includes("fp4") || (r.quant || "").includes("mxfp4") ? "fp4" : ""}">${r.quant || "?"}</td>
+        <td class="mono">${r.uptime == null ? "-" : r.uptime.toFixed(0) + "%"}</td>
+        <td class="mono">${money(r.prompt_usd_m, 3)}</td>
+        <td class="mono">${money(r.cache_usd_m, 3)}</td>
+        <td class="mono">${money(r.completion_usd_m, 3)}</td>
+        <td class="mono">${pct(r.cache_share)}</td>
+        <td class="mono ok">${money(r.effective_usd_m, 4)}</td>
+        <td class="muted">${r.why || ""}</td>
+      </tr>`).join("") : '<tr><td colspan="10" class="muted">no eligible endpoints</td></tr>';
+    toast("ordering: " + (data.order || []).join(" > "));
+  } catch (e) { toast(e.message, true); }
+}
+
+function renderModels(s) {
+  document.getElementById("whitelist").value = (s.whitelist || []).join("\n");
+  document.getElementById("blacklist").value = (s.blacklist || []).join("\n");
+  const rows = Object.entries(s.aliases || {}).map(([name, model]) => `
+    <tr><td class="mono">${name}</td><td class="mono muted">${model}</td>
+    <td style="text-align:right"><button class="danger" onclick="removeAlias('${name}')">remove</button></td></tr>`).join("");
+  document.getElementById("alias-rows").innerHTML = rows || '<tr><td colspan="3" class="muted">no custom names yet</td></tr>';
+}
+
+function addAlias() {
+  const name = document.getElementById("alias-name").value.trim();
+  const model = document.getElementById("alias-model").value.trim();
+  if (!name || !model) { toast("name and model required", true); return; }
+  state.aliases[name] = model;
+  document.getElementById("alias-name").value = "";
+  document.getElementById("alias-model").value = "";
+  renderModels({ ...state.data.settings, aliases: state.aliases });
+}
+
+function removeAlias(name) {
+  delete state.aliases[name];
+  renderModels({ ...state.data.settings, aliases: state.aliases });
+}
+
+async function saveModels() {
+  const body = {
+    whitelist: document.getElementById("whitelist").value.split("\n").map(s => s.trim()).filter(Boolean),
+    blacklist: document.getElementById("blacklist").value.split("\n").map(s => s.trim()).filter(Boolean),
+    aliases: state.aliases,
+  };
+  try { await api("/admin/api/settings", { method: "POST", body: JSON.stringify(body) }); toast("Model rules saved"); refresh(); }
+  catch (e) { toast(e.message, true); }
+}
+
+async function loadUpstreamModels() {
+  try {
+    const data = await api("/admin/api/upstream-models");
+    if (!data.ok) { toast(data.error || "failed", true); return; }
+    document.getElementById("model-list").innerHTML = data.data.map(m => `<option value="${m.id}">`).join("");
+    toast(`${data.data.length} model ids loaded`);
+  } catch (e) { toast(e.message, true); }
+}
+
+function renderKeys(keys) {
+  document.getElementById("key-rows").innerHTML = (keys || []).map(k => `
+    <tr>
+      <td>${k.name}</td>
+      <td class="mono muted">${k.key}</td>
+      <td class="mono">${k.rpm || "-"}</td>
+      <td class="mono">${k.daily_usd ? money(k.daily_usd, 2) : "-"}</td>
+      <td class="mono muted">${(k.models || []).join(", ") || "global"}</td>
+      <td>${k.enabled ? '<span class="ok">on</span>' : '<span class="bad">off</span>'}</td>
+      <td style="text-align:right;white-space:nowrap">
+        <button class="ghost" onclick="toggleKey(${k.id}, ${k.enabled ? "false" : "true"})">${k.enabled ? "disable" : "enable"}</button>
+        <button class="danger" onclick="deleteKey(${k.id})">delete</button>
+      </td>
+    </tr>`).join("") || '<tr><td colspan="7" class="muted">no keys yet</td></tr>';
+}
+
+async function createKey() {
+  const body = {
+    name: document.getElementById("key-name").value.trim() || "key",
+    rpm: Number(document.getElementById("key-rpm").value || 0),
+    daily_usd: Number(document.getElementById("key-budget").value || 0),
+    models: document.getElementById("key-models").value.split(",").map(s => s.trim()).filter(Boolean),
+  };
+  try {
+    const data = await api("/admin/api/keys", { method: "POST", body: JSON.stringify(body) });
+    document.getElementById("new-key-out").innerHTML = `Copy it now: <code>${data.key.key}</code>`;
+    toast("key created"); refresh();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function toggleKey(id, enabled) {
+  try { await api(`/admin/api/keys/${id}`, { method: "PATCH", body: JSON.stringify({ enabled }) }); refresh(); }
+  catch (e) { toast(e.message, true); }
+}
+
+async function deleteKey(id) {
+  try { await api(`/admin/api/keys/${id}`, { method: "DELETE" }); refresh(); toast("key deleted"); }
+  catch (e) { toast(e.message, true); }
+}
+
+async function loadUsage() {
+  try {
+    const data = await api("/admin/api/usage?limit=25");
+    document.getElementById("usage-rows").innerHTML = (data.rows || []).map(r => `
+      <tr>
+        <td class="mono muted">${new Date(r.ts * 1000).toLocaleTimeString()}</td>
+        <td class="mono">${r.alias && r.alias !== r.model ? r.alias + " → " : ""}${r.model}</td>
+        <td>${r.provider || "-"}</td>
+        <td class="mono">${(r.in_tokens || 0).toLocaleString()}</td>
+        <td class="mono muted">${(r.cached_tokens || 0).toLocaleString()}</td>
+        <td class="mono">${(r.out_tokens || 0).toLocaleString()}</td>
+        <td class="mono">${money(r.cost, 6)}</td>
+        <td class="muted">${r.mode || ""}</td>
+      </tr>`).join("") || '<tr><td colspan="8" class="muted">no requests yet</td></tr>';
+  } catch (e) { /* login not ready */ }
+}
+
+function renderSetup(s) {
+  document.getElementById("upstream_url").value = s.upstream_url || "";
+  document.getElementById("title").value = s.title || "";
+  document.getElementById("referer").value = s.referer || "";
+  document.getElementById("key-state").textContent = s.upstream_key_set ? "key stored (" + s.upstream_key + ")" : "no key yet - paste one above";
+}
+
+async function saveSetup() {
+  const body = {
+    upstream_key: document.getElementById("upstream_key").value.trim(),
+    upstream_url: document.getElementById("upstream_url").value.trim(),
+    title: document.getElementById("title").value.trim(),
+    referer: document.getElementById("referer").value.trim(),
+    admin_token: document.getElementById("admin_token").value.trim(),
+  };
+  try { await api("/admin/api/setup", { method: "POST", body: JSON.stringify(body) });
+        await api("/admin/api/settings", { method: "POST", body: JSON.stringify({ upstream_url: body.upstream_url || undefined }) });
+        toast("saved"); refresh(); }
+  catch (e) { toast(e.message, true); }
+}
+
+async function testUpstream() {
+  try {
+    const data = await api("/admin/api/test-upstream", { method: "POST", body: "{}" });
+    document.getElementById("test-out").textContent = data.ok ? `connected, ${data.models} models visible` : "failed: " + data.error;
+  } catch (e) { document.getElementById("test-out").textContent = "failed: " + e.message; }
+}
+
+document.querySelectorAll("nav button").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    ["dash", "routing", "models", "keys", "setup"].forEach(t =>
+      document.getElementById("tab-" + t).classList.toggle("hide", t !== btn.dataset.tab));
+    if (btn.dataset.tab === "dash") loadUsage();
+  };
+});
+
+document.getElementById("token-input").addEventListener("keydown", e => { if (e.key === "Enter") login(); });
+
+if (state.token) { refresh().then(() => document.getElementById("login").classList.add("hide")).catch(() => {}); }
+</script>
+</body>
+</html>

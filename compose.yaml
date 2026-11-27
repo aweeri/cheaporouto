@@ -1,0 +1,65 @@
+name: cheaporouto
+
+services:
+  cheaporouto:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: cheaporouto:1
+    container_name: cheaporouto
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 20s
+
+    # Loads .env if present (all vars become container env). Compose also
+    # auto-reads .env for ${VAR} substitution below. `required: false` needs
+    # Compose v2.24+; on older versions use `env_file: [.env]` and always
+    # create .env (cp .env.example .env).
+    env_file:
+      - path: .env
+        required: false
+
+    environment:
+      DATA_DIR: /data
+      UPSTREAM_KEY: ${UPSTREAM_KEY:-}
+      MIN_SAMPLE_TOKENS: ${MIN_SAMPLE_TOKENS:-1000}
+      MIN_SAMPLES_FOR_ROUTING: ${MIN_SAMPLES_FOR_ROUTING:-3}
+      COLD_START_CACHE_SHARE: ${COLD_START_CACHE_SHARE:-0.3}
+      COLD_START_OUT_RATIO: ${COLD_START_OUT_RATIO:-0.005}
+      STICKY_MARGIN_PCT: ${STICKY_MARGIN_PCT:-0.15}
+      STICKY_MARGIN_ABS_USD_M: ${STICKY_MARGIN_ABS_USD_M:-0.001}
+      STICKY_TTL_SECONDS: ${STICKY_TTL_SECONDS:-1800}
+
+    ports:
+      - "${CHEAPOROUTO_PORT:-8787}:8000"
+
+    volumes:
+      # Named volume so the container uid (10001) can write without chown games.
+      # For a host directory instead: replace with "./data:/data" and run
+      #   sudo chown -R 10001:10001 ./data
+      - cheaporouto-data:/data
+
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=4).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+        reservations:
+          memory: 128M
+
+volumes:
+  cheaporouto-data:
+    name: cheaporouto-data
