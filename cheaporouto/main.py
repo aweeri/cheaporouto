@@ -8,6 +8,7 @@ import hashlib
 import json
 import logging
 import os
+import random
 import time
 from collections import defaultdict, deque
 from pathlib import Path
@@ -32,6 +33,17 @@ MIN_SAMPLES_FOR_ROUTING = int(os.environ.get("MIN_SAMPLES_FOR_ROUTING", "3"))
 # high cache-hit rate would make an untried provider look cheap on hope.
 COLD_START_CACHE_SHARE = float(os.environ.get("COLD_START_CACHE_SHARE", "0.3"))
 COLD_START_OUT_RATIO = float(os.environ.get("COLD_START_OUT_RATIO", "0.005"))
+
+# The model's own vendor endpoint is the one that reliably serves prompt cache
+# hits (DeepSeek reports ~96% where rehosts sit far lower), so it starts with an
+# optimistic prior instead of the pessimistic rehost one. Without this it looks
+# expensive at list price, never gets sampled, and the real winner stays invisible.
+VENDOR_CACHE_PRIOR = float(os.environ.get("VENDOR_CACHE_PRIOR", "0.9"))
+
+# Fraction of NEW conversations (no sticky provider yet) that are spent probing a
+# starved (provider, model) pair, so every candidate accumulates real evidence
+# instead of the first winner locking the others out forever.
+EXPLORE_PCT = float(os.environ.get("EXPLORE_PCT", "0.05"))
 
 # Per-(provider, model) EWMA learning. Fast adaptation for the first few
 # samples, then a slow steady-state rate so a single cold probe cannot swing it.
@@ -161,7 +173,7 @@ def learn(usage: dict[str, Any], provider: str | None, model: str) -> None:
         out_ratio = float(rate["out_ratio"])
     else:
         samples = 0
-        cache_share = COLD_START_CACHE_SHARE
+        cache_share = prior_cache_share(provider, model)
         out_ratio = COLD_START_OUT_RATIO
     alpha = EWMA_ALPHA_WARM if samples < EWMA_WARM_SAMPLES else EWMA_ALPHA_STEADY
     cache_share = (1 - alpha) * cache_share + alpha * observed_cache
@@ -176,6 +188,12 @@ def learn(usage: dict[str, Any], provider: str | None, model: str) -> None:
     store.put("out_ratio", round((1 - g_alpha) * float(store.get("out_ratio") or COLD_START_OUT_RATIO)
                                  + g_alpha * observed_out, 6))
     store.put("learn_samples", global_samples + 1)
+
+
+def prior_cache_share(slug: str, model: str) -> float:
+    """Cold-start cache-hit prior for a (provider, model) pair."""
+    vendor = (model.split("/")[0] if "/" in model else "").strip().lower()
+    return VENDOR_CACHE_PRIOR if slug and slug == vendor else COLD_START_CACHE_SHARE
 
 
 def session_key(request: Request, body: dict[str, Any]) -> str | None:
@@ -194,6 +212,29 @@ def session_key(request: Request, body: dict[str, Any]) -> str | None:
                 content = json.dumps(content, sort_keys=True)
             return "conv:" + hashlib.sha1(str(content).encode("utf-8")).hexdigest()[:16]
     return None
+
+
+def explore(ranked: list[dict[str, Any]], model: str, session: str | None) -> list[dict[str, Any]]:
+    """Spend a small slice of new conversations probing a never-sampled provider.
+
+    Sticky sessions and a pure cost sort both starve every pair that does not win
+    immediately, so the true cheapest can stay invisible forever. One probed
+    provider per new conversation keeps the evidence flowing and the cache warm
+    for the whole turn.
+    """
+    if not ranked or not session or EXPLORE_PCT <= 0 or store.get_sticky(model, session):
+        return ranked
+    if random.random() >= EXPLORE_PCT:
+        return ranked
+    starved = [row for row in ranked[1:] if int(row.get("samples") or 0) < MIN_SAMPLES_FOR_ROUTING]
+    if not starved:
+        return ranked
+    # Probe the pair with the best *possible* cost (all-cached), not the cheapest
+    # cold price: the upside is what we are trying to discover.
+    probe = min(starved, key=lambda row: 0.05 * row["prompt_usd_m"] + 0.95 * row["cache_usd_m"]
+                + 0.005 * row["completion_usd_m"])
+    log.info("exploring %s for %s (%d samples)", probe["slug"], model, int(probe.get("samples") or 0))
+    return [probe] + [row for row in ranked if row["slug"] != probe["slug"]]
 
 
 def apply_stickiness(ranked: list[dict[str, Any]], model: str,
@@ -249,7 +290,7 @@ async def pick(model: str, mode: str | None = None,
             out_ratio = float(rate["out_ratio"])
             trusted = True
         else:
-            cache_share = COLD_START_CACHE_SHARE
+            cache_share = prior_cache_share(slug, model)
             out_ratio = COLD_START_OUT_RATIO
             trusted = False
         row = routing.normalize(endpoint, cache_share, out_ratio)
@@ -263,6 +304,7 @@ async def pick(model: str, mode: str | None = None,
         allow_fp4=bool(store.get("allow_fp4")),
         min_uptime=float(store.get("min_uptime") or 95),
         fixed_order=store.get("fixed_order") or [])
+    ranked = explore(ranked, model, session)
     ranked = apply_stickiness(ranked, model, session)
     ctx = {"cache_share": global_cache, "out_ratio": global_out,
            "quality_weight": routing.auto_quality_weight(global_cache, global_out),

@@ -93,6 +93,8 @@ The app reads the following environment variables:
 | `MIN_SAMPLES_FOR_ROUTING` | `3` | samples before a pair's learned rate is trusted for routing |
 | `COLD_START_CACHE_SHARE` | `0.3` | pessimistic cache-hit prior for untried pairs |
 | `COLD_START_OUT_RATIO` | `0.005` | output/input prior for untried pairs |
+| `VENDOR_CACHE_PRIOR` | `0.9` | cache-hit prior for the model vendor's own endpoint, so it is not hidden by a pessimistic cold start |
+| `EXPLORE_PCT` | `0.05` | fraction of new conversations spent probing an unsampled provider, so the true cheapest is discovered (`0` disables) |
 | `STICKY_MARGIN_PCT` | `0.15` | relative saving required to abandon a warm provider |
 | `STICKY_MARGIN_ABS_USD_M` | `0.001` | absolute saving per 1M tokens required to abandon a warm provider |
 | `STICKY_TTL_SECONDS` | `1800` | idle time after which a conversation's stickiness expires |
