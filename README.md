@@ -2,6 +2,8 @@
 
 **A cache-aware cheapest-provider gateway for OpenRouter.** Your own API key, your own model names, your own limits, and routing that prices every endpoint the way you are actually billed.
 
+Most of this repo was LLM-generated.
+
 ```bash
 docker compose up -d --build     # then open http://localhost:8787
 ```
